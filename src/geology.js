@@ -2368,6 +2368,32 @@ export function missingInnovations(state) {
   );
 }
 
+// Only innovations with a repeatable, observable demonstration gate the campaign.
+const EARTH_USAGE = Object.freeze({
+  "Fotossíntese": "Deixe uma peça fotossintética fertilizar uma casa neutra.",
+  "Predação": "Capture um organismo adversário com uma peça predadora.",
+  "Fixação de Nitrogênio": "Use Fixação de Nitrogênio para fertilizar uma casa.",
+  "Brotamento": "Execute a ação Brotamento.",
+  "Construtor de Nicho": "Use Construtor de Nicho para erguer uma barreira.",
+  "Carapaça": "Exponha uma peça com Carapaça a uma casa hostil.",
+  "Lactação": "Use Lactação para amadurecer uma cria.",
+});
+
+export function earthUsageInstruction(trait) {
+  return Object.hasOwn(EARTH_USAGE, trait) ? EARTH_USAGE[trait] : null;
+}
+
+export function recordEarthUsage(state, trait) {
+  if (state.scenario !== "earth" || !earthUsageInstruction(trait)) return false;
+  const stage = currentGeologicalStage(state);
+  if (!(stage.required ?? []).includes(trait)) return false;
+  const stages = (state.earthMilestones ??= {});
+  const traits = (stages[stage.id] ??= []);
+  if (traits.includes(trait)) return false;
+  traits.push(trait);
+  return true;
+}
+
 export function stageProgress(state) {
   if (currentGeologicalStage(state).id === "hadean") {
     const tutorial = state.hadeanTutorial ?? {},
@@ -2383,32 +2409,44 @@ export function stageProgress(state) {
     return {
       required,
       discovered,
+      completed: discovered,
       missing,
+      usagePending: [],
       complete: missing.length === 0,
     };
   }
-  const required = periodCompletionInnovations(state),
+  const stage = currentGeologicalStage(state),
+    required = periodCompletionInnovations(state),
     discovered = required.filter((trait) =>
       (state.historicalTraits ?? []).includes(trait),
     ),
-    missing = required.filter(
-      (trait) => !(state.historicalTraits ?? []).includes(trait),
-    );
+    used = new Set(state.earthMilestones?.[stage.id] ?? []),
+    usagePending = state.scenario === "earth"
+      ? discovered.flatMap((trait) => {
+          const instruction = earthUsageInstruction(trait);
+          return instruction && !used.has(trait) ? [{ trait, instruction }] : [];
+        })
+      : [],
+    waiting = new Set(usagePending.map(({ trait }) => trait)),
+    completed = discovered.filter((trait) => !waiting.has(trait)),
+    missing = required.filter((trait) => !completed.includes(trait));
   return {
     required,
     discovered,
+    completed,
     missing,
+    usagePending,
     complete: missing.length === 0,
   };
 }
 
 export function stageComplete(state) {
-  const stage = currentGeologicalStage(state),
-    minimumCycle = stage.cycles?.length ?? 1;
+  const stage = currentGeologicalStage(state);
+  if (state.scenario === "earth" && state.earthReadyPeriod === stage.id) return true;
+  const minimumCycle = stage.cycles?.length ?? 1;
   return (
     (state.cycle ?? 1) >= minimumCycle &&
-    missingInnovations(state).length === 0 &&
-    (stage.id !== "hadean" || state.hadeanTutorial?.fertile === true)
+    stageProgress(state).complete
   );
 }
 

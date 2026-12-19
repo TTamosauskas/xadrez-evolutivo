@@ -541,7 +541,7 @@ test("contextual UX: fertile Hadean shows bounded energy recovery and the next g
 
   render(doc, state, { selected: founder.id });
   assert.match(doc.querySelector(".selected-energy-costs").textContent, /Reproduzir −8 · Casa Fértil \+2 se houver prole/);
-  assert.match(doc.querySelector("#round").textContent, /Próx\.: Quimiossíntese/);
+  assert.match(doc.querySelector("#earth-objective").textContent, /falta descobrir: Quimiossíntese/);
   assert.match(doc.querySelector(".selected-energy-costs").title, /\+2 por turno próprio/);
 
   state.board[cell] = "neutral";
@@ -2739,6 +2739,31 @@ test("application UI starts with the Hadean common ancestor, then plays division
     click("save");
     assert.match(d.getElementById("message").textContent, /salva/);
 
+    const ready = transition(
+      transition(createCampaignState(7, "earth"), { type: "ORIGIN_CLICK" }),
+      { type: "ORIGIN_CLICK" },
+    );
+    ready.historicalTraits.push("Quimiossíntese");
+    ready.hadeanTutorial.divided = true;
+    ready.hadeanTutorial.fertile = true;
+    const importInput = d.getElementById("import-file");
+    const serialized = JSON.stringify(ready);
+    Object.defineProperty(importInput, "files", {
+      configurable: true,
+      value: [{ size: serialized.length, text: async () => serialized }],
+    });
+    importInput.dispatchEvent(new w.Event("change"));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.match(d.getElementById("message").textContent, /importada/);
+    assert.equal(d.getElementById("earth-advance").disabled, false);
+    const positions = d.querySelector("#board").innerHTML;
+    click("earth-continue");
+    assert.equal(d.querySelector("#board").innerHTML, positions);
+    assert.equal(d.getElementById("earth-advance").disabled, false);
+    click("earth-advance");
+    assert.match(d.getElementById("round").textContent, /Arqueano.*Eoarqueana/);
+    assert.match(d.getElementById("turn").textContent, /Vez das Brancas/);
+
     click("menu-button");
     click("new");
     click("info-ok");
@@ -2929,12 +2954,30 @@ test("Hadean extinction offers the formal transition to Archean", () => {
   render(dom.window.document, s, { showResult: true });
   assert.equal(
     dom.window.document.getElementById("game-over-new").textContent,
-    "Avançar para o Arqueano",
+    "Outro ciclo em Hadeano",
+  );
+  const advance = dom.window.document.getElementById("game-over-earth-advance");
+  assert.equal(advance.hidden, false);
+  assert.match(advance.textContent, /^Avançar para /
   );
   assert.match(
     dom.window.document.getElementById("round").textContent,
     /Hadeano · 1º Ciclo/,
   );
+  dom.window.close();
+});
+
+test("Vida na Terra displays distinct population, milestone and advance in a live Hadean board", () => {
+  const dom = setup(), d = dom.window.document, s = createCampaignState(405);
+  s.origin = null;
+  s.phase = "move";
+  s.historicalTraits = ["Respiração anaeróbia", "Quimiossíntese"];
+  s.hadeanTutorial = { moved: true, divided: true, captured: false, fertile: true, dividedAtTurn: 0 };
+  render(d, s, {});
+  assert.match(d.getElementById("earth-score").textContent, /Brancas .* × .* Pretas/);
+  assert.match(d.getElementById("earth-objective").textContent, /Hadeano concluído/);
+  assert.equal(d.getElementById("earth-advance").disabled, false);
+  assert.equal(d.getElementById("earth-continue").hidden, false);
   dom.window.close();
 });
 

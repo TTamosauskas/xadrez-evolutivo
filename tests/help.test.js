@@ -63,7 +63,7 @@ test("Como Jogar covers all scenarios, ecological events and Earth required inno
       "Antes de 🔀 Locomoção Primitiva, inclusive no Hadeano e no início do Arqueano",
     ),
   );
-  assert.ok(text.includes("⚪ Respiração anaeróbia → dividir → capturar"));
+  assert.ok(text.includes("⚪ Respiração anaeróbia → reproduzir → Quimiossíntese → Casa fértil"));
   assert.ok(text.includes("Arqueano · 1º Ciclo"));
   assert.ok(text.includes("segunda camada é 🟥 hostil"));
   assert.ok(text.includes("camada externa é ☠️ letal"));

@@ -24,6 +24,14 @@
         <div class="turn-strip">
           <strong id="turn" aria-live="polite"></strong><span id="round"></span>
         </div>
+        <div id="earth-progress" class="earth-progress" hidden>
+          <span id="earth-score"></span>
+          <span id="earth-objective" aria-live="polite"></span>
+          <div id="earth-options" class="earth-options" hidden>
+            <button id="earth-advance" class="primary">Avançar</button>
+            <button id="earth-continue">Continuar jogando</button>
+          </div>
+        </div>
         <div id="event" class="event"></div>
         <div class="board-stage">
           <div
@@ -78,6 +86,7 @@
         <button id="game-over-board">Ver tabuleiro</button>
         <button id="game-over-retry" hidden>Tentar outra vez</button>
         <button id="game-over-new" class="primary">Próximo Ciclo</button>
+        <button id="game-over-earth-advance" class="primary" hidden>Avançar</button>
       </div>
     </dialog>
     <dialog id="menu-dialog" aria-labelledby="menu-title">

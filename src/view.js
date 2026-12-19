@@ -1,3 +1,4 @@
+import { hibernating } from "./moves.js";
 import { OWNERS, PIECES, SYMBOLS, TRAITS, TRAIT_DETAILS, PATHOGEN_AGENTS, coord, square, has, energyBranch, canPhotosynthesize } from "./constants.js";
 import {
   energyCapacity,
@@ -8,6 +9,7 @@ import {
 } from "./energy.js";
 import {
   at,
+  canEarthAdvance,
   eggAt,
   plantSeedAt,
   pathogenSporeAt,
@@ -37,6 +39,7 @@ import {
 } from "./state.js";
 import {
   currentGeologicalStage,
+  nextGeologicalStage,
   geologicalStage,
   isNegativeTrait,
   stageProgress,
@@ -792,8 +795,52 @@ export function render(
         : geological.id === "hadean"
           ? `${geological.group} · ${geological.period} · 1º Ciclo · Tutorial ${hadeanTutorialDone}/3 · ${state.turn} ${state.turn === 1 ? "Turno" : "Turnos"}`
           : `${geological.group} · ${geological.period} · ${state.cycle}º Ciclo · ${state.turn} ${state.turn === 1 ? "Turno" : "Turnos"} · ${historicalGeneration}ª Geração`;
+  const earth = state.scenario === "earth",
+    earthProgress = $("earth-progress"),
+    earthMilestones = earth && state.phase !== "origin" ? stageProgress(state) : null,
+    nextPeriod = nextGeologicalStage(geological.id),
+    finalPeriod = nextPeriod.id === geological.id,
+    earthReady = !!earthMilestones && stageComplete(state) && !state.earthCampaignCompleted,
+    mayAdvance = earthReady && canEarthAdvance(state),
+    nextPeriodLabel = geological.group !== nextPeriod.group ? nextPeriod.group : nextPeriod.period,
+    earthAction = finalPeriod ? "Concluir campanha" : `Avançar para ${nextPeriodLabel}`,
+    earlyCycles = Math.max(0, (geological.cycles?.length ?? 1) - (state.cycle ?? 1)),
+    waitingToUse = earthMilestones?.usagePending ?? [],
+    undiscovered = earthMilestones?.missing.filter((trait) =>
+      !waitingToUse.some((item) => item.trait === trait)) ?? [],
+    missingText = [
+      undiscovered.length ? `falta descobrir: ${undiscovered.join(" · ")}` : "",
+      ...waitingToUse.map(({ trait, instruction }) => `Use ${trait}: ${instruction}`),
+      earlyCycles ? `${earlyCycles} ciclo(s) obrigatório(s) após este` : "",
+    ].filter(Boolean).join("; "),
+    earthObjective = state.earthCampaignCompleted
+      ? "Campanha concluída. Você pode continuar jogando."
+      : earthReady
+        ? `${geological.period} concluído.${finalPeriod ? "" : ` ${nextPeriodLabel} está disponível.`}`
+        : `Para avançar de período: ${missingText || "conclua este ciclo"}.`;
+  if (earthProgress) {
+    earthProgress.hidden = !earthMilestones;
+    if (earthMilestones) {
+      const count = (owner) => {
+        const pieces = state.pieces.filter((piece) => piece.owner === owner);
+        return pieces.every((piece) => hibernating(state, piece)) ? 0 : pieces.length;
+      };
+      $("earth-score").textContent = `População ativa: Brancas ${count("blue")} × ${count("amber")} Pretas`;
+      const objective = $("earth-objective");
+      if (objective.textContent !== earthObjective) objective.textContent = earthObjective;
+      $("earth-options").hidden = !earthReady;
+      $("earth-advance").textContent = earthAction;
+      $("earth-advance").disabled = !mayAdvance;
+      const milestoneKey = geological.id;
+      $("earth-continue").dataset.period = milestoneKey;
+      $("earth-continue").hidden = !!state.result ||
+        $("earth-continue").dataset.dismissed === milestoneKey;
+      if (!earthReady && $("earth-continue").dataset.dismissed !== milestoneKey)
+        delete $("earth-continue").dataset.dismissed;
+    }
+  }
   // Keep the next already-known objective in the existing header.
-  if (!state.result && state.phase !== "origin" && state.scenario !== "arena") {
+  if (!state.result && state.phase !== "origin" && state.scenario !== "arena" && !earth) {
     const nextObjective = stageProgress(state).missing[0];
     if (nextObjective) $("round").append(doc.createTextNode(` · Próx.: ${nextObjective}`));
   }
@@ -2364,10 +2411,21 @@ export function render(
         ),
       );
     }
-    $("game-over-new").textContent =
-      geological.id === "hadean" && stageComplete(state)
+    $("game-over-new").textContent = earth && earthReady
+      ? `Outro ciclo em ${geological.period}`
+      : !earth && geological.id === "hadean" && stageComplete(state)
         ? "Avançar para o Arqueano"
         : "Próximo Ciclo";
+    const earthAdvance = $("game-over-earth-advance");
+    if (earthAdvance) {
+      earthAdvance.hidden = !mayAdvance;
+      earthAdvance.textContent = earthAction;
+    }
+    if (earth)
+      $("game-over-body").append(make("p", earthReady || state.earthCampaignCompleted
+        ? earthObjective
+        : `O próximo ciclo ainda será em ${geological.period}. ${earthObjective}`,
+      "evolutionary-end-lineages"));
     if (!gameOverDialog.open) gameOverDialog.showModal();
   } else if (gameOverDialog.open) {
     gameOverDialog.close();
