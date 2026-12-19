@@ -1651,7 +1651,7 @@ export function startEvent(
 }
 export function startSevereEvent(ctx, source = "eco") {
   const event = severeEventForStage(ctx.state);
-  if (!event) throw Error("Nenhum evento de impacto extremo disponível neste período.");
+  if (!event) return null;
   startEvent(ctx, event.id, { source });
   return event;
 }
@@ -1716,8 +1716,12 @@ export function checkPopulationClimate(ctx) {
     !state.severePopulationLatched &&
     !severeEventActive(state)
   ) {
+    const event = startSevereEvent(
+      ctx,
+      stalledRounds >= 18 ? "stagnation" : "population",
+    );
+    if (!event) return acted;
     state.severePopulationLatched = true;
-    startSevereEvent(ctx, stalledRounds >= 18 ? "stagnation" : "population");
     log(
       state,
       stalledRounds >= 18

@@ -1433,6 +1433,13 @@ export function createState(seed = Date.now(), options = {}) {
   const state = {
     version: STATE_VERSION,
     scenario,
+    ...(scenario === "earth"
+      ? {
+          earthMilestones: clone(options.earthMilestones ?? {}),
+          earthCampaignCompleted: options.earthCampaignCompleted === true,
+          earthReadyPeriod: options.earthReadyPeriod ?? null,
+        }
+      : {}),
     arenaPhase: options.arenaPhase ?? 0,
     arenaFounders: options.arenaFounders ?? null,
     rng: seed >>> 0,
@@ -2580,9 +2587,9 @@ function ownerBodyPlan(previous, owner) {
   );
 }
 
-function createEarthSuccessorState(previous, seed) {
+function createEarthSuccessorState(previous, seed, advance = true) {
   const priorStage = currentGeologicalStage(previous),
-    candidate = stageComplete(previous)
+    candidate = advance && stageComplete(previous)
       ? nextGeologicalStage(priorStage.id)
       : priorStage,
     advanced = candidate.id !== priorStage.id,
@@ -2647,6 +2654,12 @@ function createEarthSuccessorState(previous, seed) {
       : null,
     state = createState(seed, {
       scenario: "earth",
+      earthMilestones: previous.earthMilestones,
+      earthCampaignCompleted: previous.earthCampaignCompleted,
+      earthReadyPeriod: advanced ? null : previous.earthReadyPeriod,
+      hadeanTutorial: !advanced && priorStage.id === "hadean"
+        ? previous.hadeanTutorial
+        : undefined,
       geologicalStage: candidate.id,
       cycle,
       totalCycles,
@@ -2681,9 +2694,32 @@ function createEarthSuccessorState(previous, seed) {
   return state;
 }
 
-export function createSuccessorState(previous, seed = Date.now()) {
-  if (previous.scenario === "earth")
+export function canEarthAdvance(state) {
+  return (
+    state?.scenario === "earth" &&
+    !state.earthCampaignCompleted &&
+    (state.phase === "over" ||
+      (state.phase === "move" && !state.chain && !state.neurofocus)) &&
+    stageComplete(state)
+  );
+}
+
+// Advancing is a geological transition, not a victory. Completion of the
+// final period preserves both the board and any competitive result.
+export function createEarthAdvanceState(previous, seed = Date.now()) {
+  if (!canEarthAdvance(previous)) return previous;
+  const stage = currentGeologicalStage(previous);
+  if (nextGeologicalStage(stage.id).id !== stage.id)
     return createEarthSuccessorState(previous, seed);
+  const completed = clone(previous);
+  completed.earthCampaignCompleted = true;
+  log(completed, "Vida na Terra: campanha concluída. Você pode continuar jogando.");
+  return completed;
+}
+
+export function createSuccessorState(previous, seed = Date.now(), options = {}) {
+  if (previous.scenario === "earth")
+    return createEarthSuccessorState(previous, seed, options.advance !== false);
   if (previous.scenario === "arena")
     return createArenaSuccessorState(previous, null, seed);
   if (
@@ -2925,6 +2961,28 @@ export function assertState(state) {
       integer(profile.mutations) &&
       integer(profile.generation);
   if (!state || typeof state !== "object") throw Error("Partida inválida.");
+  if (
+    (state.earthReadyPeriod != null &&
+      (state.scenario !== "earth" ||
+        state.earthReadyPeriod !== currentGeologicalStage(state).id)) ||
+    (state.earthCampaignCompleted !== undefined &&
+      (typeof state.earthCampaignCompleted !== "boolean" ||
+        state.scenario !== "earth" ||
+        (state.earthCampaignCompleted &&
+          currentGeologicalStage(state).index !== GEOLOGICAL_STAGES.length - 1))) ||
+    (state.earthMilestones !== undefined &&
+      (state.scenario !== "earth" ||
+        !state.earthMilestones ||
+        typeof state.earthMilestones !== "object" ||
+        Array.isArray(state.earthMilestones) ||
+        Object.entries(state.earthMilestones).some(([period, traits]) =>
+          !GEOLOGICAL_STAGES.some(({ id }) => period === id) ||
+          !Array.isArray(traits) ||
+          new Set(traits).size !== traits.length ||
+          traits.some((trait) => typeof trait !== "string" || !Object.hasOwn(TRAITS, trait)),
+        )))
+  ) throw Error("Progresso de Vida na Terra inválido.");
+
   if (
     state.ecologicalDomain !== undefined &&
     (!state.ecologicalDomain ||

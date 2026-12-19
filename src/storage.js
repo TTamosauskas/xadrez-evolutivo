@@ -1,5 +1,6 @@
 import { assertState, createCampaignState } from "./state.js";
-import { STATE_VERSION } from "./constants.js";
+import { STATE_VERSION, TRAITS } from "./constants.js";
+import { currentGeologicalStage } from "./geology.js";
 import { normalizeGenome } from "./genetics.js";
 import {
   energyCapacity,
@@ -628,6 +629,21 @@ function migrateLegacy(data) {
   return normalizeCycleInnovationPressure(state);
 }
 
+// Old saves predate tracking first use. They keep credit for innovations
+// already discovered in the active period, without granting unknown traits.
+function restoreEarthProgress(state) {
+  if (state.scenario === "earth" && state.earthMilestones === undefined) {
+    const stage = currentGeologicalStage(state);
+    const historical = Array.isArray(state.historicalTraits)
+      ? state.historicalTraits : [];
+    state.earthMilestones = {
+      [stage.id]: [...new Set(historical.filter((trait) =>
+        typeof trait === "string" && Object.hasOwn(TRAITS, trait)))],
+    };
+  }
+  return state;
+}
+
 export function deserialize(raw) {
   if (typeof raw !== "string" || raw.length > 2_000_000)
     throw Error("Arquivo de partida inválido.");
@@ -638,12 +654,12 @@ export function deserialize(raw) {
     throw Error("Arquivo de partida inválido.");
   }
   if (LEGACY_SAVE_VERSIONS.includes(data?.version))
-    return assertState(migrateLegacy(data));
+    return assertState(restoreEarthProgress(migrateLegacy(data)));
   if (data?.version !== STATE_VERSION)
     throw Error(
       `Save incompatível com esta versão de desenvolvimento. Inicie uma nova partida na versão ${STATE_VERSION}.`,
     );
-  return assertState(normalizeCycleInnovationPressure(data));
+  return assertState(restoreEarthProgress(normalizeCycleInnovationPressure(data)));
 }
 
 export function save(storage, state) {

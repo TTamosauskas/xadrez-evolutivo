@@ -30,6 +30,7 @@ import {
   normalizeActiveTraits,
   pawnMutationUnlocked,
   stageComplete,
+  recordEarthUsage,
   traitUnlocked,
   traitLossAllowed,
   PLANT_DERIVED_TRAITS,
@@ -1045,13 +1046,15 @@ test("registering a new evolutionary discovery does not open a Marco Evolutivo m
   assert.ok(!s.notices.some((notice) => notice.title === "Marco Evolutivo"));
 });
 
-test("Archean advances through four detailed phases after each mandatory set appears", () => {
+test("Archean advances through four detailed phases after each mandatory set is completed", () => {
   let state = createPeriodState("eoarchean", 103, null, "earth");
   state.pieces[0].traits.push("Fotossíntese");
   registerDiscoveries(state, state.pieces[0]);
   state.pieces[1].traits.push("Predação");
   registerDiscoveries(state, state.pieces[1]);
   assert.equal(stageComplete(state), false);
+  recordEarthUsage(state, "Fotossíntese");
+  recordEarthUsage(state, "Predação");
   state.result = { winner: "blue", reason: "teste" };
   state.phase = "over";
 
@@ -1092,6 +1095,7 @@ test("Archean advances through four detailed phases after each mandatory set app
   assert.equal(state.cycle, 2);
   state.pieces[0].traits.push("Fixação de Nitrogênio");
   registerDiscoveries(state, state.pieces[0]);
+  recordEarthUsage(state, "Fixação de Nitrogênio");
   assert.equal(stageComplete(state), true);
   state.result = { winner: "blue", reason: "teste" };
   state.phase = "over";
@@ -1122,6 +1126,7 @@ test("Mesoarchean no longer repeats horizontal transfer after the Paleoarchean",
   });
   assert.equal(periodInnovations(state).includes("Transferência Horizontal"), false);
   assert.deepEqual(missingInnovations(state), []);
+  recordEarthUsage(state, "Fixação de Nitrogênio");
   assert.equal(stageComplete(state), true);
 });
 test("every first Earth cycle after a period transition resets to that period's canonical founders", () => {
@@ -1153,7 +1158,11 @@ test("every first Earth cycle after a period transition resets to that period's 
         ...periodInnovations(previous),
       ]),
     ];
-    if (stage.id === "hadean") previous.hadeanTutorial.fertile = true;
+    if (stage.id === "hadean") {
+      previous.hadeanTutorial.divided = true;
+      previous.hadeanTutorial.fertile = true;
+    }
+    for (const trait of previous.historicalTraits) recordEarthUsage(previous, trait);
     assert.equal(stageComplete(previous), true, stage.id);
 
     // Deliberately distort surviving forms: an Earth period transition must ignore them.

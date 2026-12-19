@@ -3,6 +3,8 @@ import {
   createCampaignState,
   createPeriodState,
   createSuccessorState,
+  createEarthAdvanceState,
+  canEarthAdvance,
   createArenaState,
   createArenaSuccessorState,
   arenaSurvivorSelections,
@@ -1236,7 +1238,8 @@ function advanceFinishedCycle({ automatic = false } = {}) {
   }
 
   const previous = controller.state;
-  replaceCycleState(createSuccessorState(controller.state));
+  replaceCycleState(createSuccessorState(controller.state, Date.now(),
+    previous.scenario === "earth" && !automatic ? { advance: false } : undefined));
   const next = controller.state;
   if (automatic)
     report(
@@ -1247,6 +1250,33 @@ function advanceFinishedCycle({ automatic = false } = {}) {
   return true;
 }
 $("game-over-new").addEventListener("click", () => advanceFinishedCycle());
+function advanceEarthCampaign() {
+  const state = controller.state;
+  if (!canEarthAdvance(state)) return;
+  try {
+    const next = createEarthAdvanceState(state, Date.now());
+    if (!next || next === state) return;
+    if ($("game-over-dialog").open) $("game-over-dialog").close();
+    if ($("notice-dialog").open) $("notice-dialog").close();
+    if (next.earthCampaignCompleted) {
+      controller.replace(next);
+      cycleStartState.earthCampaignCompleted = true;
+    } else {
+      clearSelection();
+      replaceCycleState(next);
+    }
+  } catch (error) {
+    report(error.message);
+  }
+}
+$("earth-advance").addEventListener("click", advanceEarthCampaign);
+$("game-over-earth-advance").addEventListener("click", advanceEarthCampaign);
+$("earth-continue").addEventListener("click", ({ currentTarget }) => {
+  currentTarget.dataset.dismissed = currentTarget.dataset.period;
+  currentTarget.hidden = true;
+  $("earth-advance").focus();
+});
+
 $("game-over-dialog").addEventListener("cancel", (event) => {
   event.preventDefault();
   $("game-over-dialog").close();

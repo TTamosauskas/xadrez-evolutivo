@@ -1877,3 +1877,19 @@ summary {
 .piece.chromatic-crypsis.chromatic-owner-amber {
   box-shadow: 0 0 0 2px #242623;
 }
+
+/* Vida na Terra: placar da partida e requisitos do período. */
+.earth-progress:not([hidden]) {
+  display: grid;
+  gap: .3rem;
+  padding: .55rem .75rem;
+  margin: .3rem 0;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  font-size: .9rem;
+}
+.earth-options:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}

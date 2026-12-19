@@ -143,6 +143,9 @@ import {
 import {
   aquaticFertilityRegime,
   conwayUnlocked,
+  recordEarthUsage,
+  currentGeologicalStage,
+  stageComplete,
 } from "./geology.js";
 import { cloneGenome } from "./genetics.js";
 import {
@@ -869,6 +872,7 @@ export function hostileHazardKills(state, piece, normalHostile = false) {
     }
     return false;
   }
+  if (has(piece, "Carapaça")) recordEarthUsage(state, "Carapaça");
   if (random(state) >= baseRisk) return false;
   if (
     normalHostile &&
@@ -2043,6 +2047,7 @@ function maturePhotosynthesis(state, owner) {
       ready
     ) {
       state.board[cell] = "fertile";
+      recordEarthUsage(state, "Fotossíntese");
       const extras = photosynthesisExtraCells(state, p);
       if (has(p, "Estômatos") && stomataOpen(state, p)) {
         const used = new Set(extras.map((extra) => square(extra.r, extra.c))),
@@ -5252,6 +5257,7 @@ function executeMove(ctx, action) {
       );
     }
     if (killed && victim.owner !== p.owner) {
+      if (has(p, "Predação")) recordEarthUsage(state, "Predação");
       if (target.botanicalCapture === "Hemiepifitismo") {
         log(
           state,
@@ -6049,6 +6055,7 @@ function resolveNicheBuild(ctx, action) {
     throw Error("Construtor de Nicho só pode erguer uma barreira ortogonal a partir de um canto.");
   const cell = square(target.r, target.c);
   state.barriers.push(cell);
+  recordEarthUsage(state, "Construtor de Nicho");
   log(
     state,
     `${OWNERS[p.owner]}: 🧱 Construtor de Nicho criou uma barreira em ${coord(target.r, target.c)}.`,
@@ -6070,6 +6077,7 @@ function resolveBudding(ctx, action) {
     );
   if (!canBud(state, p)) throw Error("Brotamento indisponível.");
   const born = bud(ctx, p);
+  recordEarthUsage(state, "Brotamento");
   if (born)
     log(
       state,
@@ -6207,6 +6215,7 @@ function resolveNursing(ctx, action) {
     );
   if (!parent || !child) throw Error("Escolha uma cria juvenil adjacente.");
   child.maturesRound = round(state);
+  recordEarthUsage(state, "Lactação");
   log(
     state,
     `${OWNERS[parent.owner]}: 🐮 Lactação amadureceu a cria em ${coord(child.r, child.c)}.`,
@@ -6307,6 +6316,7 @@ function resolveNitrogenFixation(ctx, action) {
     throw Error("Fixação de Nitrogênio indisponível.");
   const cell = square(target.r, target.c);
   setUnderlyingTerrain(state, cell, "fertile");
+  recordEarthUsage(state, "Fixação de Nitrogênio");
   piece.nitrogenFixationReadyRound =
     round(state) + NITROGEN_FIXATION_COOLDOWN_ROUNDS;
   log(
@@ -7256,6 +7266,15 @@ export function transition(previous, action) {
   settlePredationFeedingSites(state);
   recordDemographicDelta(state, previous);
   logBoardChanges(previous, state);
+  if (
+    state.scenario === "earth" &&
+    !state.earthReadyPeriod &&
+    state.phase !== "origin" &&
+    stageComplete(state)
+  ) {
+    state.earthReadyPeriod = currentGeologicalStage(state).id;
+    log(state, "🌍 Período concluído. Você pode continuar jogando ou avançar.");
+  }
   state.revision++;
   return assertState(state);
 }

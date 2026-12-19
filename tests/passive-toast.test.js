@@ -313,7 +313,7 @@ test("tracked Toastify assets load before the app and mobile styling stays viewp
   assert.doesNotMatch(app, /Transição Evolutiva|Extinção em Massa/);
   assert.match(
     app,
-    /replaceCycleState\(createSuccessorState\(controller\.state\)\)/,
+    /replaceCycleState\(createSuccessorState\(controller\.state,/,
   );
   assert.ok(d.getElementById("mutation-dialog"));
   assert.ok(d.getElementById("mutation-dialog-close"));
